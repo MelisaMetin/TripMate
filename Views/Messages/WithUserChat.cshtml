@@ -1,0 +1,89 @@
+﻿@using System.Security.Claims
+@{
+    ViewData["Title"] = "Чат";
+    var trip = (TripMate.Models.Trip)ViewBag.Trip;
+    string peerId = ViewBag.PeerId as string ?? "";
+    string peerName = ViewBag.PeerName as string ?? "Потребител";
+    var me = User.FindFirstValue(ClaimTypes.NameIdentifier);
+}
+
+<div class="card shadow-sm">
+    <div class="card-header bg-white d-flex justify-content-between align-items-center">
+        <div>
+            <div class="fw-semibold">Чат с @peerName</div>
+            <div class="small text-muted">@trip.FromCity → @trip.ToCity</div>
+        </div>
+        <a class="btn btn-sm btn-outline-secondary" asp-controller="Trips" asp-action="Details" asp-route-id="@trip.Id">Назад</a>
+    </div>
+
+    <div id="chat" class="card-body" style="height:380px; overflow-y:auto;"></div>
+
+    <div class="card-footer bg-white">
+        <form id="chat-form" class="d-flex gap-2" onsubmit="return false;">
+            <input type="hidden" id="tripId" value="@trip.Id" />
+            <input type="hidden" id="peerId" value="@peerId" />
+            <input id="msg" class="form-control" maxlength="1000" placeholder="Напишете съобщение..." autocomplete="off" />
+            <button id="send" type="button" class="btn btn-primary">Изпрати</button>
+        </form>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        (function () {
+            if (typeof signalR === "undefined") {
+                console.error("SignalR script missing");
+                return;
+            }
+
+            const me = "@me";
+            const tripId = parseInt(document.getElementById("tripId").value, 10);
+            const otherId = document.getElementById("peerId").value;
+            const chat = document.getElementById("chat");
+            const input = document.getElementById("msg");
+            const sendBtn = document.getElementById("send");
+
+            function esc(s) { return (s || "").replace(/[&<>"']/g, m => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;" }[m])); }
+            function bubble({ userId, text, at, userName }) {
+                const mine = userId === me;
+                const row = document.createElement("div");
+                row.className = "d-flex mb-2 " + (mine ? "justify-content-end" : "justify-content-start");
+                const b = document.createElement("div");
+                b.className = "p-2 rounded-3 " + (mine ? "bg-primary text-white" : "bg-light border");
+                b.style.maxWidth = "70%";
+                const when = new Date(at);
+                b.innerHTML = esc(text) + `<div class="small opacity-75 mt-1">${when.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} ${when.toLocaleDateString()}</div>`;
+                row.appendChild(b);
+                chat.appendChild(row);
+                chat.scrollTop = chat.scrollHeight;
+            }
+
+            const conn = new signalR.HubConnectionBuilder()
+                .withUrl("/hubs/direct")
+                .withAutomaticReconnect()
+                .build();
+
+            conn.on("Receive", payload => bubble(payload));
+
+            async function start() {
+                await conn.start();
+                await conn.invoke("Join", tripId, otherId);
+
+                const items = await conn.invoke("Load", tripId, otherId, 50);
+                items.forEach(m => bubble({ userId: m.userId, text: m.text, at: m.at, userName: m.userName }));
+            }
+
+            start().catch(e => console.error(e));
+
+            sendBtn.addEventListener("click", async () => {
+                const text = (input.value || "").trim();
+                if (!text) return;
+                try {
+                    await conn.invoke("Send", tripId, otherId, text);
+                    input.value = "";
+                    input.focus();
+                } catch (e) { console.error(e); }
+            });
+        })();
+    </script>
+}

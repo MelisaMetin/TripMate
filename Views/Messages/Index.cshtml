@@ -1,0 +1,177 @@
+﻿@using System.Security.Claims
+@model TripMate.ViewModels.Messages.MessagesPageVM
+@{
+    ViewData["Title"] = "Съобщения";
+    string? openId = Model.OpenUserId;
+    string openName = Model.OpenUserName ?? "Потребител";
+    string openAvatar = Model.OpenUserAvatar ?? "/images/default-avatar.png";
+    var myId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+}
+
+
+<div class="messages-layout" data-open-id="@openId" data-open-name="@openName">
+    <aside class="threads">
+        <div class="threads-header">Разговори</div>
+        @if (Model.Threads == null || !Model.Threads.Any())
+        {
+            <div class="empty">Нямате съобщения.</div>
+        }
+        else
+        {
+            @foreach (var t in Model.Threads)
+            {
+                <a asp-action="Index" asp-route-userId="@t.UserId" class="thread @(t.UserId == openId ? "active" : "")">
+                    <img src="@(t.AvatarUrl ?? "/images/default-avatar.png")" alt="">
+                    <div class="info">
+                        <div class="top">
+                            <span class="name">@t.UserName</span>
+                            <span class="time">@t.LastAt.ToString("dd.MM HH:mm")</span>
+                        </div>
+                        <div class="bottom">
+                            <span class="snippet">@t.LastSnippet</span>
+                            @if (t.Unread > 0) { <span class="badge">@t.Unread</span> }
+                        </div>
+                    </div>
+                </a>
+            }
+        }
+    </aside>
+
+    <section class="chat">
+        @if (string.IsNullOrWhiteSpace(openId))
+        {
+            <div class="placeholder">Изберете разговор отляво.</div>
+        }
+        else
+        {
+            <div class="chat-header">
+                <img src="@openAvatar" alt="">
+                <div>
+                    <div class="name">@openName</div>
+                    <div class="sub">Личен чат</div>
+                </div>
+            </div>
+
+            <div id="chatMessages" class="chat-messages">
+                <!-- Историята ще се зареди през SignalR/Load -->
+            </div>
+
+            <form id="chatForm" class="chat-input">
+                @Html.AntiForgeryToken()
+                <input id="chatInput" class="form-control" placeholder="Напишете съобщение…" autocomplete="off" />
+                <button class="btn btn-primary" type="submit">Изпрати</button>
+            </form>
+
+            <div id="chatInfo" class="small text-muted px-3 pb-2 d-none"></div>
+        }
+    </section>
+</div>
+
+<style>
+.messages-layout{display:grid;grid-template-columns:320px 1fr;gap:16px}
+.threads{border:1px solid #eef1f7;border-radius:12px;overflow:hidden;background:#fff}
+.threads-header{padding:10px 12px;font-weight:600;border-bottom:1px solid #eef1f7;background:#f8fafc}
+.thread{display:flex;gap:10px;padding:10px 12px;text-decoration:none;color:inherit;border-bottom:1px solid #f5f6f9}
+.thread:hover{background:#f7faff}.thread.active{background:#eef6ff}
+.thread img{width:40px;height:40px;border-radius:50%;object-fit:cover}
+.thread .info{flex:1}
+.thread .top{display:flex;justify-content:space-between}
+.thread .name{font-weight:600}
+.thread .bottom{display:flex;justify-content:space-between;align-items:center}
+.thread .snippet{color:#6b7280;max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.thread .badge{background:#ef4444;color:#fff;border-radius:10px;padding:0 6px;font-size:.8rem}
+.chat{border:1px solid #eef1f7;border-radius:12px;background:#fff;display:flex;flex-direction:column}
+.chat-header{display:flex;gap:10px;align-items:center;padding:12px;border-bottom:1px solid #eef1f7}
+.chat-header img{width:36px;height:36px;border-radius:50%;object-fit:cover}
+.chat-messages{padding:14px;height:55vh;overflow:auto;background:linear-gradient(180deg,#fafcff,#ffffff)}
+.msg{margin-bottom:8px;max-width:70%}.msg.mine{margin-left:auto;text-align:right}
+.bubble{display:inline-block;padding:8px 12px;border-radius:14px}
+.msg.mine .bubble{background:#e7f0ff}.msg.their .bubble{background:#f2f4f7}
+.meta{font-size:.75rem;color:#6b7280;margin-top:2px}
+.chat-input{display:flex;gap:8px;padding:10px;border-top:1px solid #eef1f7}
+.placeholder{padding:24px;color:#6b7280}
+#chatInfo{color:#6b7280}
+@@media(max-width:992px){.messages-layout{grid-template-columns:1fr}}
+</style>
+
+@section Scripts {
+    <script src="~/lib/microsoft/signalr/dist/browser/signalr.js"></script>
+    <script>
+    (function(){
+        const container = document.querySelector('.messages-layout');
+        const peerId = container?.dataset.openId;
+        if (!peerId) return;
+
+        const myId = '@User.FindFirstValue(System.Security.Claims.ClaimTypes.NameIdentifier)';
+        const chatBox = document.getElementById('chatMessages');
+        const chatForm = document.getElementById('chatForm');
+        const chatInput = document.getElementById('chatInput');
+        const chatInfo = document.getElementById('chatInfo');
+
+        let tripId = null;
+
+        function appendMessage({text, at, userId}, mine){
+            const wrap = document.createElement('div');
+            wrap.className = 'msg ' + (mine ? 'mine' : 'their');
+            const time = new Date(at).toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'});
+            wrap.innerHTML = `<div class="bubble"></div><div class="meta">${time}</div>`;
+            wrap.querySelector('.bubble').textContent = text;
+            chatBox.appendChild(wrap);
+            chatBox.scrollTop = chatBox.scrollHeight;
+        }
+
+        fetch('@Url.Action("EligibleTrip","Messages")?receiverId=' + encodeURIComponent(peerId))
+          .then(r => r.json())
+          .then(j => {
+              tripId = j?.tripId ?? null;
+              if (!tripId) {
+                  chatInfo.classList.remove('d-none');
+                  chatInfo.textContent = 'Нямате общо пътуване с този потребител в момента.';
+                  chatInput.disabled = true;
+              }
+              initHub();
+          })
+          .catch(() => initHub());
+        let hub = null;
+        function initHub(){
+            hub = new signalR.HubConnectionBuilder()
+                .withUrl('/hubs/direct')
+                .withAutomaticReconnect()
+                .build();
+
+            hub.on('Receive', function(payload){
+\                if (tripId && payload.tripId !== tripId) return;
+                appendMessage({ text: payload.text, at: payload.at, userId: payload.userId }, payload.userId === myId);
+            });
+
+            hub.start()
+              .then(async () => {
+                  try {
+                      if (tripId) {
+                          await hub.invoke('Join', tripId, peerId);
+                          const history = await hub.invoke('Load', tripId, peerId, 50);
+                          chatBox.innerHTML = '';
+                          (history || []).forEach(m => {
+                              appendMessage({ text: m.text, at: m.at, userId: m.userId }, m.userId === myId);
+                          });
+                      }
+                  } catch(e){}
+              })
+              .catch(console.error);
+        }
+
+        chatForm.addEventListener('submit', async (e)=>{
+            e.preventDefault();
+            const text = (chatInput.value || '').trim();
+            if (!text || !hub) return;
+            if (!tripId) { alert('Няма налично пътуване между двамата за този чат.'); return; }
+
+            try {
+                await hub.invoke('Send', tripId, peerId, text);
+                appendMessage({ text, at: new Date(), userId: myId }, true);
+                chatInput.value = '';
+            } catch(err){ console.error(err); }
+        });
+    })();
+    </script>
+}

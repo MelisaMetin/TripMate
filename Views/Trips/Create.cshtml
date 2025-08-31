@@ -1,0 +1,282 @@
+﻿@model TripMate.Models.Trip
+@using TripMate.Enums
+
+@{
+    ViewData["Title"] = "Създай пътуване";
+}
+
+<h1 class="mb-3">Създай пътуване</h1>
+
+<div class="row g-4">
+    <!-- LEFT: form -->
+    <div class="col-lg-7">
+        <form asp-action="Create" method="post" id="tripCreateForm">
+                @Html.AntiForgeryToken()
+
+            <div asp-validation-summary="ModelOnly" class="text-danger mb-2"></div>
+
+            <div class="card shadow-sm mb-4">
+                <div class="card-header bg-white fw-semibold">Основна информация</div>
+                <div class="card-body">
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <label asp-for="FromCity" class="form-label">От къде</label>
+                            <input asp-for="FromCity" class="form-control" placeholder="София" data-preview="from" />
+                            <small class="text-muted">Град на тръгване</small>
+                            <span asp-validation-for="FromCity" class="text-danger"></span>
+                        </div>
+
+                        <div class="col-md-6">
+                            <label asp-for="ToCity" class="form-label">До къде</label>
+                            <input asp-for="ToCity" class="form-control" placeholder="Пловдив" data-preview="to" />
+                            <small class="text-muted">Град на пристигане</small>
+                            <span asp-validation-for="ToCity" class="text-danger"></span>
+                        </div>
+
+                        <div class="col-md-6">
+                            <label asp-for="DepartureDateTime" class="form-label">Дата и час</label>
+                            <input asp-for="DepartureDateTime" type="datetime-local" class="form-control" data-preview="when" />
+                            <small class="text-muted">Минала дата е недостъпна</small>
+                            <span asp-validation-for="DepartureDateTime" class="text-danger"></span>
+                        </div>
+
+                        <div class="col-md-3">
+                            <label asp-for="TotalSeats" class="form-label">Места</label>
+                            <input asp-for="TotalSeats" type="number" min="1" max="8" class="form-control" data-preview="seats" />
+                            <small class="text-muted">1–8</small>
+                            <span asp-validation-for="TotalSeats" class="text-danger"></span>
+                        </div>
+
+                        <div class="col-md-3">
+                            <label asp-for="Price" class="form-label">Цена / място</label>
+                            <div class="input-group">
+                                <input asp-for="Price" type="number" step="0.50" min="0" class="form-control" data-preview="price" />
+                                <span class="input-group-text">лв</span>
+                            </div>
+                            <span asp-validation-for="Price" class="text-danger"></span>
+                        </div>
+
+                        <div class="col-12">
+                            <label asp-for="Description" class="form-label">Описание</label>
+                            <textarea asp-for="Description" rows="3" class="form-control" maxlength="500" data-preview="desc"></textarea>
+                            <div class="d-flex justify-content-between">
+                                <small class="text-muted">Кратко инфо за маршрута, спирки, багаж и т.н.</small>
+                                <small class="text-muted"><span id="descCount">0</span>/500</small>
+                            </div>
+                            <span asp-validation-for="Description" class="text-danger"></span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card shadow-sm mb-4">
+                <div class="card-header bg-white fw-semibold">Предпочитания</div>
+                <div class="card-body">
+                    <div class="row g-3">
+                        <div class="col-6 col-md-4 form-check form-switch">
+                            <input type="hidden" name="AllowsSmoking" value="false" />
+                            <input type="checkbox" class="form-check-input" id="AllowsSmoking" name="AllowsSmoking" value="true" @(Model?.AllowsSmoking == true ? "checked" : "") data-preview="smoke" />
+                            <label class="form-check-label" for="AllowsSmoking">Пушене</label>
+                        </div>
+
+                        <div class="col-6 col-md-4 form-check form-switch">
+                            <input type="hidden" name="AllowsPets" value="false" />
+                            <input type="checkbox" class="form-check-input" id="AllowsPets" name="AllowsPets" value="true" @(Model?.AllowsPets == true ? "checked" : "") data-preview="pets" />
+                            <label class="form-check-label" for="AllowsPets">Домашни любимци</label>
+                        </div>
+
+                        <div class="col-6 col-md-4 form-check form-switch">
+                            <input type="hidden" name="AllowsEating" value="false" />
+                            <input type="checkbox" class="form-check-input" id="AllowsEating" name="AllowsEating" value="true" @(Model?.AllowsEating == true ? "checked" : "") data-preview="eat" />
+                            <label class="form-check-label" for="AllowsEating">Храна</label>
+                        </div>
+
+                        <div class="col-6 col-md-4 form-check form-switch">
+                            <input type="hidden" name="AllowsMusic" value="false" />
+                            <input type="checkbox" class="form-check-input" id="AllowsMusic" name="AllowsMusic" value="true" @(Model?.AllowsMusic == true ? "checked" : "") data-preview="music" />
+                            <label class="form-check-label" for="AllowsMusic">Музика</label>
+                        </div>
+
+                        <div class="col-6 col-md-4 form-check form-switch">
+                            <input type="hidden" name="AirConditioning" value="false" />
+                            <input type="checkbox" class="form-check-input" id="AirConditioning" name="AirConditioning" value="true" @(Model?.AirConditioning == true ? "checked" : "") data-preview="ac" />
+                            <label class="form-check-label" for="AirConditioning">Климатик</label>
+                        </div>
+
+                        <div class="col-md-4">
+                            <label class="form-label">Комуникативност</label>
+                            <select class="form-select" name="Talkativeness" data-preview="talk">
+                                <option value="">—</option>
+                                @foreach (var item in Html.GetEnumSelectList<TripTalkativeness>())
+                                {
+                                    <option value="@item.Value">@item.Text</option>
+                                }
+                            </select>
+                        </div>
+
+                        <div class="col-md-4">
+                            <label class="form-label">Гъвкавост при взимане</label>
+                            <select class="form-select" name="PickupFlexibility" data-preview="pickup">
+                                <option value="">—</option>
+                                @foreach (var item in Html.GetEnumSelectList<TripPickupFlexibility>())
+                                {
+                                    <option value="@item.Value">@item.Text</option>
+                                }
+                            </select>
+                        </div>
+
+                        <div class="col-md-4">
+                            <label class="form-label">Макс. багаж</label>
+                            <select class="form-select" name="MaxLuggageSize" data-preview="bag">
+                                <option value="">—</option>
+                                @foreach (var item in Html.GetEnumSelectList<TripMaxLuggageSize>())
+                                {
+                                    <option value="@item.Value">@item.Text</option>
+                                }
+                            </select>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card shadow-sm mb-4">
+                <div class="card-header bg-white fw-semibold">Методи на плащане</div>
+                <div class="card-body">
+                    <input class="btn-check" id="pmCash" type="checkbox" name="paymentMethods" value="Cash" autocomplete="off">
+                    <label class="btn btn-outline-secondary me-2 mb-2" for="pmCash">💵 Кеш</label>
+
+                    <input class="btn-check" id="pmRevolut" type="checkbox" name="paymentMethods" value="Revolut" autocomplete="off">
+                    <label class="btn btn-outline-secondary me-2 mb-2" for="pmRevolut">📱 Revolut</label>
+
+                    <input class="btn-check" id="pmCard" type="checkbox" name="paymentMethods" value="Card" autocomplete="off">
+                    <label class="btn btn-outline-secondary me-2 mb-2" for="pmCard">💳 Карта</label>
+
+                    <div class="form-text mt-1">Можеш да избереш повече от един.</div>
+                </div>
+            </div>
+
+            <div class="d-flex gap-2">
+                <button type="submit" class="btn btn-primary">Създай</button>
+                <a asp-action="Index" class="btn btn-outline-secondary">Отказ</a>
+            </div>
+        </form>
+    </div>
+
+    <div class="col-lg-5">
+        <div class="card shadow-sm position-sticky" style="top: 1rem;">
+            <div class="card-header bg-white fw-semibold">Преглед</div>
+            <div class="card-body">
+                <h4 class="mb-1"><span id="pv-from">—</span> → <span id="pv-to">—</span></h4>
+                <div class="text-muted mb-2" id="pv-when">Дата/час: —</div>
+
+                <div class="d-flex flex-wrap gap-2 mb-3">
+                    <span class="badge bg-primary" id="pv-price">Цена: —</span>
+                    <span class="badge bg-info text-dark" id="pv-seats">Места: —</span>
+                </div>
+
+                <div class="mb-2 small">
+                    <strong>Предпочитания:</strong>
+                    <span id="pv-prefs" class="text-muted">—</span>
+                </div>
+
+                <div class="mb-2 small">
+                    <strong>Плащане:</strong>
+                    <span id="pv-pay" class="text-muted">—</span>
+                </div>
+
+                <div class="small text-muted" id="pv-desc">Описание: —</div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    @{
+        await Html.RenderPartialAsync("_ValidationScriptsPartial");
+    }
+
+    <script>
+        (function () {
+            const dt = document.querySelector('[name="DepartureDateTime"]');
+            if (dt) {
+                const now = new Date();
+                now.setMinutes(now.getMinutes() - now.getTimezoneOffset()); 
+                dt.min = now.toISOString().slice(0, 16);
+            }
+
+            const desc = document.querySelector('[name="Description"]');
+            const counter = document.getElementById('descCount');
+            function updateCount() { if (counter && desc) { counter.textContent = desc.value.length; } }
+            if (desc) {
+                desc.addEventListener('input', updateCount);
+                updateCount();
+            }
+
+            const map = {
+                from: document.getElementById('pv-from'),
+                to: document.getElementById('pv-to'),
+                when: document.getElementById('pv-when'),
+                seats: document.getElementById('pv-seats'),
+                price: document.getElementById('pv-price'),
+                desc: document.getElementById('pv-desc'),
+                prefs: document.getElementById('pv-prefs'),
+                pay: document.getElementById('pv-pay')
+            };
+
+            function fmtWhen(v) {
+                if (!v) return 'Дата/час: —';
+                try {
+                    const d = new Date(v);
+                    return 'Дата/час: ' + d.toLocaleString();
+                } catch { return 'Дата/час: —'; }
+            }
+
+            function collectPrefs() {
+                const bits = [];
+                if (document.getElementById('AllowsSmoking')?.checked) bits.push('Пушене ✅');
+                if (document.getElementById('AllowsPets')?.checked) bits.push('Дом. любимци ✅');
+                if (document.getElementById('AllowsEating')?.checked) bits.push('Храна ✅');
+                if (document.getElementById('AllowsMusic')?.checked) bits.push('Музика ✅');
+                if (document.getElementById('AirConditioning')?.checked) bits.push('Климатик ✅');
+
+                const talk = document.querySelector('[name="Talkativeness"]')?.selectedOptions[0]?.text;
+                const pickup = document.querySelector('[name="PickupFlexibility"]')?.selectedOptions[0]?.text;
+                const bag = document.querySelector('[name="MaxLuggageSize"]')?.selectedOptions[0]?.text;
+
+                if (talk) bits.push('Комуникативност: ' + talk);
+                if (pickup) bits.push('Взимане: ' + pickup);
+                if (bag) bits.push('Багаж: ' + bag);
+
+                return bits.length ? bits.join(' • ') : '—';
+            }
+
+            function collectPayments() {
+                const chips = [];
+                if (document.getElementById('pmCash')?.checked) chips.push('Кеш');
+                if (document.getElementById('pmRevolut')?.checked) chips.push('Revolut');
+                if (document.getElementById('pmCard')?.checked) chips.push('Карта');
+                return chips.length ? chips.join(', ') : '—';
+            }
+
+            function updatePreview() {
+                map.from.textContent = document.querySelector('[name="FromCity"]')?.value || '—';
+                map.to.textContent = document.querySelector('[name="ToCity"]')?.value || '—';
+                map.when.textContent = fmtWhen(document.querySelector('[name="DepartureDateTime"]')?.value);
+                const seats = document.querySelector('[name="TotalSeats"]')?.value || '—';
+                const price = document.querySelector('[name="Price"]')?.value || '—';
+                map.seats.textContent = 'Места: ' + seats;
+                map.price.textContent = 'Цена: ' + (price === '—' ? '—' : (price + ' лв'));
+                const d = desc?.value?.trim();
+                map.desc.textContent = 'Описание: ' + (d ? d : '—');
+                map.prefs.textContent = collectPrefs();
+                map.pay.textContent = collectPayments();
+            }
+
+            document.querySelectorAll('[data-preview], input, select, textarea').forEach(el => {
+                el.addEventListener('input', updatePreview);
+                el.addEventListener('change', updatePreview);
+            });
+            updatePreview();
+        })();
+    </script>
+}

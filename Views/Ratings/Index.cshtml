@@ -1,0 +1,200 @@
+﻿@model IEnumerable<TripMate.Models.Trip>
+@using TripMate.Enums
+@using System.Globalization
+
+@{
+    ViewData["Title"] = "Пътувания";
+    var q = Context.Request.Query;
+
+    var avgMap = ViewBag.RatingAvg as IDictionary<string, double>;
+    var cntMap = ViewBag.RatingCnt as IDictionary<string, int>;
+}
+
+@functions {
+    string DriverName(TripMate.Models.ApplicationUser? u)
+        => string.IsNullOrWhiteSpace($"{u?.FirstName} {u?.LastName}".Trim())
+           ? (u?.UserName ?? "Шофьор")
+           : $"{u?.FirstName} {u?.LastName}".Trim();
+}
+
+<div class="d-flex align-items-center justify-content-between mb-4">
+    <h2 class="mb-0">Всички пътувания</h2>
+    <a class="btn btn-primary" asp-action="Create">+ Създай пътуване</a>
+</div>
+
+<form method="get" class="row g-2 mb-4">
+    <div class="col-md-4">
+        <input class="form-control" type="text" name="fromCity"
+               placeholder="От (напр. София)" value="@q["fromCity"]" />
+    </div>
+    <div class="col-md-4">
+        <input class="form-control" type="text" name="toCity"
+               placeholder="До (напр. Пловдив)" value="@q["toCity"]" />
+    </div>
+    <div class="col-md-3">
+        <input class="form-control" type="date" name="date" value="@q["date"]" />
+    </div>
+    <div class="col-md-1 d-grid">
+        <button class="btn btn-outline-secondary">Търси</button>
+    </div>
+</form>
+
+<form method="get" class="row g-3 mb-4">
+    <div class="col-6 col-md-3">
+        <label class="form-label">Пушене</label>
+        <select class="form-select" name="allowsSmoking">
+            <option value="">Всички</option>
+            <option value="true" selected="@(q["allowsSmoking"] == "true")">Позволено</option>
+            <option value="false" selected="@(q["allowsSmoking"] == "false")">Забранено</option>
+        </select>
+    </div>
+    <div class="col-6 col-md-3">
+        <label class="form-label">Домашни любимци</label>
+        <select class="form-select" name="allowsPets">
+            <option value="">Всички</option>
+            <option value="true" selected="@(q["allowsPets"] == "true")">Позволени</option>
+            <option value="false" selected="@(q["allowsPets"] == "false")">Забранени</option>
+        </select>
+    </div>
+    <div class="col-6 col-md-3">
+        <label class="form-label">Храна</label>
+        <select class="form-select" name="allowsEating">
+            <option value="">Всички</option>
+            <option value="true" selected="@(q["allowsEating"] == "true")">Позволено</option>
+            <option value="false" selected="@(q["allowsEating"] == "false")">Забранено</option>
+        </select>
+    </div>
+    <div class="col-6 col-md-3">
+        <label class="form-label">Музика</label>
+        <select class="form-select" name="allowsMusic">
+            <option value="">Всички</option>
+            <option value="true" selected="@(q["allowsMusic"] == "true")">Позволена</option>
+            <option value="false" selected="@(q["allowsMusic"] == "false")">Без музика</option>
+        </select>
+    </div>
+
+    <div class="col-12">
+        <label class="form-label d-block mb-1">Метод на плащане</label>
+        <div class="d-flex flex-wrap gap-3">
+            <label class="form-check">
+                <input class="form-check-input" type="checkbox" name="paymentMethods" value="@TripPaymentMethods.Cash"
+                       @(q["paymentMethods"].Contains(nameof(TripPaymentMethods.Cash)) ? "checked" : null) />
+                <span class="form-check-label">В брой</span>
+            </label>
+            <label class="form-check">
+                <input class="form-check-input" type="checkbox" name="paymentMethods" value="@TripPaymentMethods.Revolut"
+                       @(q["paymentMethods"].Contains(nameof(TripPaymentMethods.Revolut)) ? "checked" : null) />
+                <span class="form-check-label">Revolut</span>
+            </label>
+            <label class="form-check">
+                <input class="form-check-input" type="checkbox" name="paymentMethods" value="@TripPaymentMethods.Card"
+                       @(q["paymentMethods"].Contains(nameof(TripPaymentMethods.Card)) ? "checked" : null) />
+                <span class="form-check-label">Карта</span>
+            </label>
+        </div>
+    </div>
+
+    <input type="hidden" name="fromCity" value="@q["fromCity"]" />
+    <input type="hidden" name="toCity" value="@q["toCity"]" />
+    <input type="hidden" name="date" value="@q["date"]" />
+
+    <div class="col-12">
+        <button class="btn btn-primary mt-2">Филтрирай</button>
+        <a class="btn btn-outline-secondary mt-2" asp-action="Index">Изчисти</a>
+    </div>
+</form>
+
+@if (!Model.Any())
+{
+    <div class="alert alert-info">Няма намерени пътувания.</div>
+}
+else
+{
+    <div class="row g-4">
+        @foreach (var trip in Model.OrderBy(t => t.DepartureDateTime))
+        {
+            var seatsConfirmed = trip.Bookings?.Where(b => b.Status == BookingStatus.Confirmed).Sum(b => b.SeatsBooked) ?? 0;
+            var pending = trip.Bookings?.Count(b => b.Status == BookingStatus.Pending) ?? 0;
+            var isOwner = User?.Identity?.Name == trip.User?.UserName;
+            var avatar = string.IsNullOrWhiteSpace(trip.User?.ProfilePictureUrl)
+            ? "/images/default-avatar.png"
+            : trip.User!.ProfilePictureUrl;
+
+            var avg = (avgMap != null && avgMap.ContainsKey(trip.UserId)) ? avgMap[trip.UserId] : 0.0;
+            var cnt = (cntMap != null && cntMap.ContainsKey(trip.UserId)) ? cntMap[trip.UserId] : 0;
+
+            <div class="col-12 col-md-6 col-lg-4">
+                <div class="card h-100 shadow-sm">
+                    <div class="card-body d-flex flex-column">
+
+                        <div class="d-flex justify-content-between align-items-start mb-2">
+                            <h5 class="card-title mb-0">@trip.FromCity → @trip.ToCity</h5>
+
+                            <div class="d-flex align-items-center gap-2">
+                                <span class="badge bg-light text-success fw-bold">
+                                    @trip.Price.ToString("C", new CultureInfo("bg-BG"))
+                                </span>
+
+                                <span class="badge bg-@(trip.Status == TripStatus.Open ? "success" : trip.Status == TripStatus.Cancelled ? "danger" : "secondary")">
+                                    @trip.Status
+                                </span>
+
+                                @if (isOwner && pending > 0)
+                                {
+                                    <span class="badge bg-warning text-dark">Заявки: @pending</span>
+                                }
+                            </div>
+                        </div>
+
+                        <div class="small text-muted mb-2">
+                            @trip.DepartureDateTime.ToString("dd.MM.yyyy HH:mm")
+                        </div>
+
+                        <div class="d-flex align-items-center mb-2">
+                            <a asp-controller="Profiles" asp-action="Details" asp-route-id="@trip.UserId"
+                               class="d-inline-flex align-items-center text-decoration-none">
+                                <img src="@avatar" alt="avatar" width="28" height="28" class="rounded-circle me-2 border" />
+                                <span class="text-dark"><strong>@DriverName(trip.User)</strong></span>
+                            </a>
+
+                            @if (cnt > 0 && avg > 0)
+                            {
+                                <span class="ms-2 small">
+                                    @await Html.PartialAsync("_Stars", avg)
+                                    <span class="text-muted">(@cnt)</span>
+                                </span>
+                            }
+                        </div>
+
+                        @if (!string.IsNullOrWhiteSpace(trip.Weather))
+                        {
+                            <div class="small text-muted">Прогноза: @trip.Weather</div>
+                        }
+
+                        <p class="mt-2 mb-3 text-truncate">@trip.Description</p>
+
+                        <div class="mt-auto d-flex gap-2">
+                            <a class="btn btn-sm btn-outline-primary" asp-action="Details" asp-route-id="@trip.Id">Детайли</a>
+
+                            @if (isOwner)
+                            {
+                                <a class="btn btn-sm btn-outline-secondary" asp-action="Edit" asp-route-id="@trip.Id">Редактирай</a>
+                            }
+
+                            @if (isOwner && pending > 0)
+                            {
+                                <a class="btn btn-sm btn-warning"
+                                   asp-action="Details"
+                                   asp-route-id="@trip.Id"
+                                   asp-fragment="requests">
+                                    Заявки (@pending)
+                                </a>
+                            }
+                        </div>
+
+                    </div>
+                </div>
+            </div>
+        }
+    </div>
+}

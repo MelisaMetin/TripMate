@@ -1,0 +1,159 @@
+﻿@model TripMate.Models.Trip
+@using TripMate.Enums
+
+@{
+    ViewData["Title"] = "Редакция на пътуване";
+}
+
+<h1 class="mb-3">Редакция на пътуване</h1>
+<hr />
+
+<div class="row">
+    <div class="col-lg-7">
+        <form asp-action="Edit" method="post">
+            <div asp-validation-summary="ModelOnly" class="text-danger"></div>
+            <input type="hidden" asp-for="Id" />
+
+            <div class="row g-3">
+                <div class="col-md-6">
+                    <label asp-for="FromCity" class="form-label"></label>
+                    <input asp-for="FromCity" class="form-control" />
+                    <span asp-validation-for="FromCity" class="text-danger"></span>
+                </div>
+
+                <div class="col-md-6">
+                    <label asp-for="ToCity" class="form-label"></label>
+                    <input asp-for="ToCity" class="form-control" />
+                    <span asp-validation-for="ToCity" class="text-danger"></span>
+                </div>
+
+                <div class="col-md-6">
+                    <label asp-for="DepartureDateTime" class="form-label"></label>
+                    <input asp-for="DepartureDateTime" type="datetime-local" class="form-control" />
+                    <span asp-validation-for="DepartureDateTime" class="text-danger"></span>
+                </div>
+
+                <div class="col-md-3">
+                    <label asp-for="TotalSeats" class="form-label"></label>
+                    <input asp-for="TotalSeats" class="form-control" />
+                    <span asp-validation-for="TotalSeats" class="text-danger"></span>
+                </div>
+
+                <div class="col-md-3">
+                    <label asp-for="Price" class="form-label"></label>
+                    <input asp-for="Price" class="form-control" />
+                    <span asp-validation-for="Price" class="text-danger"></span>
+                </div>
+
+                <div class="col-12">
+                    <label asp-for="Description" class="form-label"></label>
+                    <textarea asp-for="Description" rows="3" class="form-control"></textarea>
+                    <span asp-validation-for="Description" class="text-danger"></span>
+                </div>
+            </div>
+
+            <hr class="my-4" />
+
+            <h5 class="mb-3">Предпочитания</h5>
+            <div class="row g-3">
+                <div class="col-6 col-md-4 form-check form-switch">
+                    <input type="hidden" name="AllowsSmoking" value="false" />
+                    <input type="checkbox" class="form-check-input" id="AllowsSmoking"
+                           name="AllowsSmoking" value="true"
+                    @(Model?.AllowsSmoking == true ? "checked" : "") />
+                    <label class="form-check-label" for="AllowsSmoking">Пушене</label>
+                </div>
+
+                <div class="col-6 col-md-4 form-check form-switch">
+                    <input type="hidden" name="AllowsPets" value="false" />
+                    <input type="checkbox" class="form-check-input" id="AllowsPets"
+                           name="AllowsPets" value="true"
+                    @(Model?.AllowsPets == true ? "checked" : "") />
+                    <label class="form-check-label" for="AllowsPets">Домашни любимци</label>
+                </div>
+
+                <div class="col-6 col-md-4 form-check form-switch">
+                    <input type="hidden" name="AllowsEating" value="false" />
+                    <input type="checkbox" class="form-check-input" id="AllowsEating"
+                           name="AllowsEating" value="true"
+                    @(Model?.AllowsEating == true ? "checked" : "") />
+                    <label class="form-check-label" for="AllowsEating">Храна</label>
+                </div>
+
+                <div class="col-6 col-md-4 form-check form-switch">
+                    <input type="hidden" name="AllowsMusic" value="false" />
+                    <input type="checkbox" class="form-check-input" id="AllowsMusic"
+                           name="AllowsMusic" value="true"
+                    @(Model?.AllowsMusic == true ? "checked" : "") />
+                    <label class="form-check-label" for="AllowsMusic">Музика</label>
+                </div>
+
+                <div class="col-6 col-md-4 form-check form-switch">
+                    <input type="hidden" name="AirConditioning" value="false" />
+                    <input type="checkbox" class="form-check-input" id="AirConditioning"
+                           name="AirConditioning" value="true"
+                    @(Model?.AirConditioning == true ? "checked" : "") />
+                    <label class="form-check-label" for="AirConditioning">Климатик</label>
+                </div>
+
+                <div class="col-md-4">
+                    <label class="form-label">Комуникативност</label>
+                    <select class="form-select" name="Talkativeness"
+                            asp-items="Html.GetEnumSelectList<TripTalkativeness>()">
+                        <option value="">—</option>
+                    </select>
+                </div>
+
+                <div class="col-md-4">
+                    <label class="form-label">Гъвкавост при взимане</label>
+                    <select class="form-select" name="PickupFlexibility"
+                            asp-items="Html.GetEnumSelectList<TripPickupFlexibility>()">
+                        <option value="">—</option>
+                    </select>
+                </div>
+
+                <div class="col-md-4">
+                    <label class="form-label">Макс. багаж</label>
+                    <select class="form-select" name="MaxLuggageSize"
+                            asp-items="Html.GetEnumSelectList<TripMaxLuggageSize>()">
+                        <option value="">—</option>
+                    </select>
+                </div>
+            </div>
+
+            <hr class="my-4" />
+
+            <h5 class="mb-3">Методи на плащане</h5>
+            <div class="d-flex flex-wrap gap-3">
+                <div class="form-check">
+                    <input class="form-check-input" type="checkbox" name="paymentMethods" id="pmCash"
+                           value="Cash" @(Model != null && Model.PaymentMethods.HasFlag(TripPaymentMethods.Cash) ? "checked" : "") />
+                    <label class="form-check-label" for="pmCash">💵 Cash</label>
+                </div>
+
+                <div class="form-check">
+                    <input class="form-check-input" type="checkbox" name="paymentMethods" id="pmRevolut"
+                           value="Revolut" @(Model != null && Model.PaymentMethods.HasFlag(TripPaymentMethods.Revolut) ? "checked" : "") />
+                    <label class="form-check-label" for="pmRevolut">📱 Revolut</label>
+                </div>
+
+                <div class="form-check">
+                    <input class="form-check-input" type="checkbox" name="paymentMethods" id="pmCard"
+                           value="Card" @(Model != null && Model.PaymentMethods.HasFlag(TripPaymentMethods.Card) ? "checked" : "") />
+                    <label class="form-check-label" for="pmCard">💳 Карта</label>
+                </div>
+            </div>
+
+            <div class="mt-4">
+                <button type="submit" class="btn btn-primary">Запази</button>
+                <a asp-action="Index" class="btn btn-outline-secondary">Отказ</a>
+            </div>
+        </form>
+    </div>
+</div>
+
+@section Scripts {
+    @{
+        await Html.RenderPartialAsync("_ValidationScriptsPartial");
+    }
+}

@@ -1,0 +1,135 @@
+﻿@model IEnumerable<TripMate.Models.Notification>
+@using TripMate.Enums
+@{
+    ViewData["Title"] = "Известия";
+    string BadgeForType(NotificationType t) => t switch
+    {
+        NotificationType.BookingConfirmed => "bg-success",
+        NotificationType.BookingRejected => "bg-danger",
+        NotificationType.TripCancelled => "bg-danger",
+        NotificationType.Booking => "bg-warning text-dark",
+        _ => "bg-secondary"
+    };
+}
+
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h3 class="mb-0">Известия</h3>
+    <form asp-action="MarkAllRead" method="post" class="m-0">
+        @Html.AntiForgeryToken()
+        <button class="btn btn-sm btn-outline-secondary">Маркирай всички като прочетени</button>
+    </form>
+</div>
+
+@if (!Model.Any())
+{
+    <div class="alert alert-info">Нямате известия.</div>
+}
+else
+{
+    <div class="list-group">
+        @foreach (var n in Model)
+        {
+            var isPendingBooking = n.Type == NotificationType.Booking && n.BookingId.HasValue;
+
+            <div class="list-group-item d-flex justify-content-between align-items-start @(n.IsRead ? "" : "list-group-item-info")">
+                <div class="me-3">
+                    <div class="fw-semibold d-flex align-items-center gap-2">
+                        <span class="badge @BadgeForType(n.Type)">@n.Type</span>
+                        <span>@n.Message</span>
+                    </div>
+                    <div class="small text-muted">
+                        @n.CreatedAt.ToString("dd.MM.yyyy HH:mm")
+                        @if (!n.IsRead)
+                        {
+                            <span class="badge bg-primary ms-2">ново</span>
+                        }
+                    </div>
+
+                    @if (n.TripId.HasValue)
+                    {
+                        <div class="mt-1">
+                            <a class="link-secondary" asp-controller="Trips" asp-action="Details" asp-route-id="@n.TripId">
+                                Отвори пътуването
+                            </a>
+                        </div>
+                    }
+                </div>
+
+                <div class="d-flex flex-wrap gap-2">
+                    @if (isPendingBooking)
+                    {
+                        <form asp-controller="Bookings" asp-action="Accept" method="post" class="m-0">
+                            @Html.AntiForgeryToken()
+                            <input type="hidden" name="id" value="@n.BookingId" />
+                            <button class="btn btn-sm btn-success">Приеми</button>
+                        </form>
+                        <form asp-controller="Bookings" asp-action="Reject" method="post" class="m-0">
+                            @Html.AntiForgeryToken()
+                            <input type="hidden" name="id" value="@n.BookingId" />
+                            <button class="btn btn-sm btn-outline-danger">Откажи</button>
+                        </form>
+                    }
+
+                    @if (!n.IsRead)
+                    {
+                        <form asp-action="MarkAsRead" method="post" class="m-0">
+                            @Html.AntiForgeryToken()
+                            <input type="hidden" name="id" value="@n.Id" />
+                            <button class="btn btn-sm btn-outline-secondary">Прочетено</button>
+                        </form>
+                    }
+
+                    @if (n.Type == NotificationType.BookingConfirmed && n.TripId.HasValue && n.Trip?.UserId != null)
+                    {
+                        <div class="d-flex gap-2">
+                            <button type="button"
+                                    class="btn btn-sm btn-primary"
+                                    data-trip="@n.TripId"
+                                    data-user="@n.Trip!.UserId"
+                                    data-name="@((n.Trip.User?.UserName) ?? "Водач")"
+                                    onclick="quickDM(this)">
+                                Пиши на водача
+                            </button>
+
+                            <a class="btn btn-sm btn-outline-secondary"
+                               asp-controller="Messages"
+                               asp-action="WithUser"
+                               asp-route-tripId="@n.TripId"
+                               asp-route-receiverId="@n.Trip!.UserId">
+                                История на чата
+                            </a>
+                        </div>
+                    }
+
+                    <form asp-action="Delete" method="post" class="m-0" onsubmit="return confirm('Изтриване на известието?');">
+                        @Html.AntiForgeryToken()
+                        <input type="hidden" name="id" value="@n.Id" />
+                        <button class="btn btn-sm btn-outline-danger">Изтрий</button>
+                    </form>
+                </div>
+            </div>
+        }
+    </div>
+}
+
+@section Scripts {
+<script>
+
+        function quickDM(btn) {
+            const tripId = parseInt(btn.dataset.trip, 10);
+            const userId = btn.dataset.user;
+            const userName = btn.dataset.name || 'Потребител';
+
+            if (!tripId || !userId) {
+                console.warn('Missing tripId/userId on button dataset', btn.dataset);
+                return;
+            }
+            if (typeof window.openDirectChat === 'function') {
+                window.openDirectChat({ tripId, userId, userName });
+            } else {
+                console.warn('openDirectChat() липсва. Уверете се, че _DirectChatBubble е включен в _Layout и че сте логнат.');
+            }
+        }
+</script>
+}
+

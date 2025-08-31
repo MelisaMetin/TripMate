@@ -1,0 +1,20 @@
+﻿@{
+    ViewData["Title"] = "Message the Driver";
+    var driverId = TempData["DriverId"]?.ToString();
+    var tripId = TempData["TripId"]?.ToString();
+    var prompt = TempData["PromptMessage"]?.ToString() ?? "Would you like to contact the driver?";
+}
+
+<h2>@ViewData["Title"]</h2>
+
+<div class="alert alert-success">
+    @prompt
+</div>
+
+<form method="get" asp-controller="Messages" asp-action="Create">
+    <input type="hidden" name="receiverId" value="@driverId" />
+    <input type="hidden" name="tripId" value="@tripId" />
+    <button type="submit" class="btn btn-primary">Yes, send a message</button>
+</form>
+
+<a asp-controller="Trips" asp-action="Index" class="btn btn-secondary mt-2">No, maybe later</a>

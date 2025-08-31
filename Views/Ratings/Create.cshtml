@@ -1,0 +1,27 @@
+﻿@model TripMate.Models.Rating
+@{
+    ViewData["Title"] = "Оцени шофьора";
+}
+<form asp-action="Create" method="post">
+    @Html.AntiForgeryToken()                     
+    <input type="hidden" asp-for="TripId" />     
+    <div class="mb-3">
+        <label asp-for="Score" class="form-label">Оценка (1–5)</label>
+        <select asp-for="Score" class="form-select">
+            <option value="1">⭐</option>
+            <option value="2">⭐⭐</option>
+            <option value="3">⭐⭐⭐</option>
+            <option value="4">⭐⭐⭐⭐</option>
+            <option value="5">⭐⭐⭐⭐⭐</option>
+        </select>
+        <span asp-validation-for="Score" class="text-danger"></span>
+    </div>
+    <div class="mb-3">
+        <label asp-for="Comment" class="form-label">Коментар (по желание)</label>
+        <textarea asp-for="Comment" class="form-control"></textarea>
+        <span asp-validation-for="Comment" class="text-danger"></span>
+    </div>
+    <div asp-validation-summary="ModelOnly" class="text-danger"></div>
+    <button type="submit" class="btn btn-primary">Запази</button>
+    <a asp-controller="Trips" asp-action="Details" asp-route-id="@Model.TripId" class="btn btn-secondary">Отказ</a>
+</form>

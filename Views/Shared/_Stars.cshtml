@@ -1,0 +1,56 @@
+﻿@model double
+@{
+    var full = (int)Math.Floor(Model);
+    var half = Model - full >= 0.5 ? 1 : 0;
+    var empty = 5 - full - half;
+}
+<span class="stars" title="@Model.ToString("0.0")/5">
+    @for (int i = 0; i < full; i++)
+    {
+        <svg class="star full" viewBox="0 0 24 24">
+            <path d="M12 17.27L18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z" />
+        </svg>
+    }
+    @if (half == 1)
+    {
+        <svg class="star half" viewBox="0 0 24 24">
+            <defs>
+                <linearGradient id="half">
+                    <stop offset="50%" />
+                    <stop offset="50%" stop-opacity="0" />
+                </linearGradient>
+            </defs>
+            <path fill="url(#half)" d="M12 17.27L18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2v15.27z" />
+            <path class="stroke" d="M12 17.27L18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z" />
+        </svg>
+    }
+    @for (int i = 0; i < empty; i++)
+    {
+        <svg class="star empty" viewBox="0 0 24 24">
+            <path class="stroke" d="M12 17.27L18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z" />
+        </svg>
+    }
+</span>
+
+<style>
+    .stars {
+        display: inline-flex;
+        gap: 2px;
+        vertical-align: middle
+    }
+
+    .star {
+        width: 18px;
+        height: 18px
+    }
+
+        .star.full path {
+            fill: currentColor
+        }
+
+        .star.half .stroke, .star.empty .stroke {
+            fill: none;
+            stroke: currentColor;
+            stroke-width: 1.6px;
+        }
+</style>

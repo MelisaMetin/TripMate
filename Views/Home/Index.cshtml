@@ -1,0 +1,121 @@
+﻿@using Microsoft.AspNetCore.Identity
+@using Microsoft.EntityFrameworkCore
+@using TripMate.Models
+@using TripMate.Data
+@inject SignInManager<ApplicationUser> SignInManager
+@inject UserManager<ApplicationUser> UserManager
+@inject ApplicationDbContext Db
+
+@{
+    ViewData["Title"] = "Начало";
+
+    var isAuth = SignInManager.IsSignedIn(User);
+    var firstName = "";
+    var unreadMessages = 0;
+    var unreadNotifications = 0;
+    var upcomingBookings = new List<Booking>();
+
+    if (isAuth)
+    {
+        var me = await UserManager.GetUserAsync(User);
+        firstName = string.IsNullOrWhiteSpace(me?.FirstName) ? (me?.UserName ?? "приятелю") : me!.FirstName;
+
+        unreadMessages = await Db.Messages
+            .Where(m => m.ReceiverId == me!.Id && !m.IsRead)
+            .CountAsync();
+
+        unreadNotifications = await Db.Notifications
+            .Where(n => n.UserId == me!.Id && !n.IsRead)
+            .CountAsync();
+
+        upcomingBookings = await Db.Bookings
+            .Include(b => b.Trip)
+            .Where(b => b.UserId == me!.Id && b.Trip.DepartureDateTime >= DateTime.UtcNow)
+            .OrderBy(b => b.Trip.DepartureDateTime)
+            .Take(5)
+            .ToListAsync();
+    }
+}
+
+@await Html.PartialAsync("_LandingPage")
+
+@if (isAuth)
+{
+    <!-- Quick actions ribbon -->
+    <section class="container py-4">
+        <div class="d-flex flex-column flex-lg-row align-items-lg-center justify-content-between">
+            <div class="mb-3 mb-lg-0">
+                <h2 class="fw-bold mb-1">Здрасти, @firstName!</h2>
+                <p class="text-muted mb-0">Създай пътуване, търси маршрути или виж резервациите си.</p>
+            </div>
+            <div class="d-flex flex-wrap gap-2">
+                <a class="btn btn-primary" asp-controller="Trips" asp-action="Create">
+                    <i class="bi bi-plus-circle me-1"></i> Създай пътуване
+                </a>
+                <a class="btn btn-outline-primary" asp-controller="Trips" asp-action="Index">
+                    <i class="bi bi-search me-1"></i> Търси пътувания
+                </a>
+                <a class="btn btn-outline-secondary" asp-controller="Bookings" asp-action="Index">
+                    <i class="bi bi-calendar-check me-1"></i> Моите резервации
+                </a>
+            </div>
+        </div>
+    </section>
+
+    <div class="container pb-4">
+        <div class="row g-3">
+            <div class="col-md-4">
+                <div class="card shadow-sm card-hover h-100">
+                    <div class="card-body">
+                        <div class="d-flex justify-content-between align-items-center">
+                            <div>
+                                <div class="fw-bold">Непрочетени съобщения</div>
+                                <div class="display-6">@unreadMessages</div>
+                            </div>
+                            <i class="bi bi-chat-dots fs-1 text-primary"></i>
+                        </div>
+                        <a class="btn btn-sm btn-outline-primary mt-3" asp-controller="Messages" asp-action="Index">Виж съобщения</a>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-4">
+                <div class="card shadow-sm card-hover h-100">
+                    <div class="card-body">
+                        <div class="d-flex justify-content-between align-items-center">
+                            <div>
+                                <div class="fw-bold">Непрочетени известия</div>
+                                <div class="display-6">@unreadNotifications</div>
+                            </div>
+                            <i class="bi bi-bell fs-1 text-warning"></i>
+                        </div>
+                        <a class="btn btn-sm btn-outline-secondary mt-3" asp-controller="Notifications" asp-action="Index">Виж известия</a>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-4">
+                <div class="card shadow-sm card-hover h-100">
+                    <div class="card-body">
+                        <div class="fw-bold mb-2">Предстоящи пътувания</div>
+                        @if (!upcomingBookings.Any())
+                        {
+                            <div class="text-muted">Нямате предстоящи резервации.</div>
+                        }
+                        else
+                        {
+                            <ul class="list-unstyled small mb-0">
+                                @foreach (var b in upcomingBookings)
+                                {
+                                    <li class="mb-2">
+                                        <i class="bi bi-geo-alt"></i>
+                                        @b.Trip.FromCity → @b.Trip.ToCity
+                                        <div class="text-muted">@b.Trip.DepartureDateTime.ToString("dd.MM.yyyy HH:mm")</div>
+                                    </li>
+                                }
+                            </ul>
+                        }
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+}

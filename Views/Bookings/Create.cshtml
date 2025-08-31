@@ -1,0 +1,44 @@
+﻿
+
+                @model TripMate.Models.Booking
+
+@{
+    ViewData["Title"] = "Book Trip";
+    var trip = ViewBag.Trip as TripMate.Models.Trip;
+}
+
+<h2>Book a Trip</h2>
+
+@if (trip != null)
+{
+    <div class="card mb-4 p-3 shadow-sm">
+        <h4>@trip.FromCity → @trip.ToCity</h4>
+        <p>
+            Departure: @trip.DepartureDateTime.ToString("f")<br />
+            Price per Seat: <strong>@trip.Price.ToString("C")</strong><br />
+            Total Seats: @trip.TotalSeats<br />
+            Seats Left: @trip.SeatsLeft
+        </p>
+    </div>
+}
+
+<form asp-action="Create" method="post">
+    <div asp-validation-summary="ModelOnly" class="text-danger"></div>
+
+    <input type="hidden" asp-for="TripId" />
+
+    <div class="form-group">
+        <label asp-for="SeatsBooked" class="control-label"></label>
+        <input asp-for="SeatsBooked" class="form-control" />
+        <span asp-validation-for="SeatsBooked" class="text-danger"></span>
+    </div>
+
+    <button type="submit" class="btn btn-primary mt-3">Book Now</button>
+    <a asp-controller="Trips" asp-action="Index" class="btn btn-secondary mt-3">Back to Trips</a>
+</form>
+
+@section Scripts {
+    @{
+        await Html.RenderPartialAsync("_ValidationScriptsPartial");
+    }
+}

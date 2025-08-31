@@ -1,0 +1,124 @@
+﻿@* Views/Home/_LandingPage.cshtml *@
+
+@* HERO *@
+<section class="hero text-center py-5">
+    <div class="container">
+        <h1 class="display-4 fw-bold reveal">
+            Споделените пътувания са лесни с <span class="accent-gradient">TripMate</span> 🌍
+        </h1>
+        <p class="lead reveal">Намери или предложи пътуване за минути. Спести пари, време и CO₂ – безопасно и удобно.</p>
+
+        <div class="d-flex justify-content-center gap-2 mt-2 reveal">
+            <a asp-controller="Account" asp-action="Register" class="btn btn-primary btn-lg">Регистрирай се безплатно</a>
+            <a asp-controller="Trips" asp-action="Index" class="btn btn-outline-secondary btn-lg">Разгледай пътувания</a>
+        </div>
+
+        <p class="mt-4 text-muted small reveal">
+            <span data-typer data-words="Без скрити такси|Проверени профили|Сигурни плащания"></span>
+        </p>
+    </div>
+</section>
+
+
+<section class="features container py-5">
+    <div class="row text-center g-4">
+        <div class="col-md-4 reveal">
+            <div class="card shadow-sm h-100">
+                <div class="card-body">
+                    <h5 class="fw-bold">🚗 Сподели пътуване</h5>
+                    <p class="mb-0">Намали разходите си и пътувай в компания. Публикувай маршрут за 30 секунди.</p>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-4 reveal">
+            <div class="card shadow-sm h-100">
+                <div class="card-body">
+                    <h5 class="fw-bold">💬 Смарт комуникация</h5>
+                    <p class="mb-0">Вграден чат, известия в реално време и автоматични подсказки при потвърждение.</p>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-4 reveal">
+            <div class="card shadow-sm h-100">
+                <div class="card-body">
+                    <h5 class="fw-bold">🌱 Еко и изгодно</h5>
+                    <p class="mb-0">Спести CO₂, пари и време – докато се запознаваш с нови хора.</p>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+
+<section class="how-it-works bg-light py-5">
+    <div class="container text-center">
+        <h2 class="mb-4 reveal">Как работи?</h2>
+        <div class="row g-4">
+            <div class="col-md-4 reveal">
+                <div class="display-6">1</div>
+                <h5 class="fw-bold mt-2">Създай профил</h5>
+                <p>Регистрирай се и попълни основните предпочитания.</p>
+            </div>
+            <div class="col-md-4 reveal">
+                <div class="display-6">2</div>
+                <h5 class="fw-bold mt-2">Намери/предложи пътуване</h5>
+                <p>Филтри, предпочитания и плащания – всичко на едно място.</p>
+            </div>
+            <div class="col-md-4 reveal">
+                <div class="display-6">3</div>
+                <h5 class="fw-bold mt-2">Свържи се и тръгвай</h5>
+                <p>Чат в реално време, нотификации и карта с водача (на живо).</p>
+            </div>
+        </div>
+        <a asp-controller="Account" asp-action="Register" class="btn btn-success btn-lg mt-3">Започни сега</a>
+    </div>
+</section>
+
+
+<section class="container py-4">
+    <div class="row g-3">
+        <div class="col-md-4 reveal">
+            <div class="stat">
+                <div class="num" data-count="12800">0</div>
+                <div class="label">Регистрирани потребители</div>
+            </div>
+        </div>
+        <div class="col-md-4 reveal">
+            <div class="stat">
+                <div class="num" data-count="34250">0</div>
+                <div class="label">Изминати километри</div>
+            </div>
+        </div>
+        <div class="col-md-4 reveal">
+            <div class="stat">
+                <div class="num" data-count="97">0</div>
+                <div class="label">% доволни пътници</div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<section class="container py-5">
+    <div class="row g-4 align-items-center">
+        <div class="col-md-6 reveal">
+            <h3 class="fw-bold">Защо TripMate?</h3>
+            <ul class="list-unstyled mt-3">
+                <li class="mb-2"><i class="bi bi-check-circle text-success"></i> Силна сигурност – профили, рейтинги и предпочитания</li>
+                <li class="mb-2"><i class="bi bi-check-circle text-success"></i> Ясни правила – гъвкаво взимане, багаж и музика</li>
+                <li class="mb-2"><i class="bi bi-check-circle text-success"></i> Реална полза – по-ниски разходи и по-малко CO₂</li>
+            </ul>
+        </div>
+        <div class="col-md-6 reveal">
+            <div class="p-4 bg-white border rounded-3 shadow-sm">
+                <h6 class="text-muted">Примерен маршрут</h6>
+                <div class="d-flex justify-content-between">
+                    <div><strong>София</strong></div>
+                    <div class="text-muted">→</div>
+                    <div><strong>Пловдив</strong></div>
+                </div>
+                <div class="small text-muted mt-2">От 12 лв • 2 свободни места • 14:30</div>
+                <a asp-controller="Trips" asp-action="Index" class="btn btn-outline-primary btn-sm mt-3">Виж още</a>
+            </div>
+        </div>
+    </div>
+</section>

@@ -1,0 +1,135 @@
+﻿@using Microsoft.AspNetCore.Identity
+@using TripMate.Models
+@inject SignInManager<ApplicationUser> SignInManager
+@inject UserManager<ApplicationUser> UserManager
+
+<!DOCTYPE html>
+<html lang="bg">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>@ViewData["Title"] - TripMate</title>
+    <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css">
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+</head>
+<body>
+    <header>
+        <nav class="navbar navbar-expand-lg tm-navbar">
+            <div class="container-fluid">
+                <a class="navbar-brand fw-bold d-flex align-items-center gap-1" asp-controller="Home" asp-action="Index">
+                    <span>🚗</span>
+                    <span class="tm-brand">TripMate</span>
+                </a>
+
+                <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav">
+                    <span class="navbar-toggler-icon"></span>
+                </button>
+
+                <div id="navbarNav" class="collapse navbar-collapse">
+                    <ul class="navbar-nav me-auto">
+                        <li class="nav-item"><a class="nav-link" asp-controller="Trips" asp-action="Index">Всички пътувания</a></li>
+                        @if (SignInManager.IsSignedIn(User))
+                        {
+                            <li class="nav-item"><a class="nav-link" asp-controller="Trips" asp-action="Create">Създай пътуване</a></li>
+                            <li class="nav-item"><a class="nav-link" asp-controller="Bookings" asp-action="MyReservations">Моите резервации</a></li>
+                            <li class="nav-item"><a class="nav-link" asp-controller="Messages" asp-action="Index">Съобщения</a></li>
+                            <li class="nav-item"><a class="nav-link" asp-controller="Notifications" asp-action="Index">Известия</a></li>
+                            <li class="nav-item"><a class="nav-link" asp-controller="Profiles" asp-action="Me">Профил</a></li>
+                        }
+                    </ul>
+
+                    <ul class="navbar-nav">
+                        <li class="nav-item position-relative">
+                            <a class="nav-link" asp-controller="Notifications" asp-action="Index" title="Известия">
+                                <i class="bi bi-bell"></i>
+                                <span id="notif-count"
+                                      class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger d-none">0</span>
+                            </a>
+                        </li>
+                        <partial name="_LoginPartial" />
+                    </ul>
+                </div>
+            </div>
+        </nav>
+
+    </header>
+
+    <div class="container mt-4">
+        @if (TempData["Success"] != null)
+        {
+            <div class="alert alert-success">@TempData["Success"]</div>
+        }
+        @if (TempData["Error"] != null)
+        {
+            <div class="alert alert-danger">@TempData["Error"]</div>
+        }
+
+        <main role="main">
+            @RenderBody()
+        </main>
+    </div>
+
+    <div id="chat-modal-container"></div>
+
+    <footer class="bg-light border-top text-center mt-5 py-3">
+        <div class="container">
+            &copy; @DateTime.Now.Year - TripMate
+        </div>
+    </footer>
+
+    @if (SignInManager.IsSignedIn(User))
+    {
+        @await Html.PartialAsync("_DirectChatBubble")
+    }
+
+    <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/microsoft-signalr/8.0.7/signalr.min.js"></script>
+
+    <script src="~/js/site.js" asp-append-version="true"></script>
+
+    <script>
+        (function () {
+            window.openDirectChat = window.openDirectChat || function () {
+                let opts = {};
+                if (arguments.length === 1 && typeof arguments[0] === 'object') {
+                    opts = arguments[0];
+                } else {
+                    const [tripId, userId, userName, tripTitle] = arguments;
+                    opts = { tripId, userId, userName, avatarUrl: null, preset: "" };
+                    if (tripTitle) {
+                        opts.preset = `Здравей, @@${userName}! За ${tripTitle} имам един въпрос…`;
+                    }
+                }
+
+                const chat = document.getElementById('tm-chat');
+                if (chat) {
+                    chat.style.display = 'block';
+                    chat.classList.add('show');
+
+                    const headerName = chat.querySelector('[data-chat-user-name]');
+                    if (headerName && opts.userName) headerName.textContent = opts.userName;
+
+                    const avatar = chat.querySelector('[data-chat-user-avatar]');
+                    if (avatar && opts.avatarUrl) avatar.src = opts.avatarUrl;
+
+                    chat.dataset.trip = opts.tripId || 0;
+                    chat.dataset.peer = opts.userId;
+
+                    const input = chat.querySelector('input[name="body"], input[type="text"]');
+                    if (input && opts.preset) { input.value = opts.preset; input.focus(); }
+
+                    window.dispatchEvent(new CustomEvent('tm-open-direct-chat', { detail: opts }));
+                }
+            };
+        })();
+    </script>
+
+    @RenderSection("Scripts", required: false)
+
+    <div id="toast-container" class="toast-container position-fixed bottom-0 end-0 p-3"></div>
+</body>
+</html>

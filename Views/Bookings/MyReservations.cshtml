@@ -1,0 +1,198 @@
+﻿@using TripMate.Models
+@using TripMate.Enums
+@model IEnumerable<Booking>
+
+@{
+    ViewData["Title"] = "Моите резервации";
+    var rated = ViewBag.RatedTripIds as HashSet<int> ?? new HashSet<int>();
+}
+
+<h2 class="mb-3">Моите резервации</h2>
+
+@if (!Model.Any())
+{
+    <div class="alert alert-info">Нямаш резервации все още.</div>
+}
+else
+{
+    <table class="table table-striped align-middle">
+        <thead>
+            <tr>
+                <th>Трип</th>
+                <th>Дата и час</th>
+                <th>Шофьор</th>
+                <th>Места</th>
+                <th>Статус</th>
+                <th>Сума</th>
+                <th class="text-end">Действия</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var b in Model)
+            {
+                var tripFinished = (b.Trip?.Status == TripStatus.Completed)
+                || (b.Trip?.DepartureDateTime <= DateTime.Now);
+                var alreadyRated = rated.Contains(b.TripId);
+                var canRate = tripFinished && b.Status == BookingStatus.Confirmed && !alreadyRated;
+
+                <tr>
+                    <td>@b.Trip?.FromCity → @b.Trip?.ToCity</td>
+                    <td>@b.Trip?.DepartureDateTime.ToString("dd.MM.yyyy HH:mm")</td>
+                    <td>@(b.Trip?.User?.FirstName) @(b.Trip?.User?.LastName)</td>
+                    <td>@b.SeatsBooked</td>
+                    <td>@b.Status</td>
+                    <td>@($"{b.TotalPrice ?? 0m:0.00} лв.")</td>
+                    <td class="text-end">
+                        <a asp-controller="Trips" asp-action="Details" asp-route-id="@b.TripId"
+                           class="btn btn-sm btn-outline-secondary">Детайли</a>
+
+                        @if (canRate)
+                        {
+                            <button type="button"
+                                    class="btn btn-sm btn-primary ms-1 btn-rate"
+                                    data-bs-toggle="offcanvas"
+                                    data-bs-target="#rateCanvas"
+                                    aria-controls="rateCanvas"
+                                    data-trip-id="@b.TripId"
+                                    data-booking-id="@b.Id">
+                                Оцени шофьора
+                            </button>
+
+                        }
+                        else if (alreadyRated)
+                        {
+                            <span class="badge bg-success ms-1">Оценен</span>
+                        }
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+}
+
+<div class="offcanvas offcanvas-end" tabindex="-1" id="rateCanvas" aria-labelledby="rateCanvasLabel">
+    <div class="offcanvas-header">
+        <h5 id="rateCanvasLabel">Оцени шофьора</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="offcanvas"></button>
+    </div>
+
+    <div class="offcanvas-body">
+        <form id="rateForm" method="post" action="@Url.Action("Create", "Ratings")">
+            @Html.AntiForgeryToken()
+            <input type="hidden" name="TripId" id="rateTripId" />
+
+            <div class="mb-3">
+                <label class="form-label">Оценка (1–5)</label>
+                <div id="rateStars" class="d-inline-block" data-score="5" style="font-size:1.5rem; cursor:pointer;">
+                    <span data-val="1">★</span><span data-val="2">★</span>
+                    <span data-val="3">★</span><span data-val="4">★</span>
+                    <span data-val="5">★</span>
+                </div>
+                <input type="hidden" name="Score" id="rateScore" value="5" />
+            </div>
+
+            <div class="mb-3">
+                <label class="form-label">Коментар (по желание)</label>
+                <textarea class="form-control" name="Comment" id="rateComment" rows="3"
+                          placeholder="Пътуването беше много приятно и спокойно."></textarea>
+            </div>
+
+            <div class="alert alert-danger d-none" id="rateError"></div>
+
+            <div class="d-grid">
+                <button type="submit" class="btn btn-primary">Запази</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+
+@section Scripts {
+    <script>
+        (function () {
+            if (typeof bootstrap === 'undefined') return;
+
+            var canvasEl = document.getElementById('rateCanvas');
+            if (!canvasEl) { console.warn('rateCanvas not found.'); return; } 
+            var offcanvas = bootstrap.Offcanvas.getOrCreateInstance(canvasEl);
+            var tripIdEl = document.getElementById('rateTripId');
+            var scoreEl = document.getElementById('rateScore');
+            var commentEl = document.getElementById('rateComment');
+            var errorEl = document.getElementById('rateError');
+
+            document.addEventListener('click', function (e) {
+                var btn = e.target.closest('.btn-rate');
+                if (!btn) return;
+                tripIdEl.value = btn.dataset.tripId;
+                commentEl.value = '';
+                setStars(5);
+                errorEl.classList.add('d-none');
+                canvasEl.dataset.rowBookingId = btn.dataset.bookingId;
+                offcanvas.show();
+            });
+
+            var stars = document.querySelectorAll('#rateStars span');
+            function setStars(n) {
+                scoreEl.value = n;
+                stars.forEach(function (s) {
+                    s.textContent = (parseInt(s.dataset.val) <= n ? '★' : '☆');
+                });
+            }
+            document.getElementById('rateStars').addEventListener('click', function (e) {
+                var v = e.target.dataset.val;
+                if (v) setStars(parseInt(v));
+            });
+
+            document.getElementById('rateForm').addEventListener('submit', async function (e) {
+                e.preventDefault();
+                errorEl.classList.add('d-none');
+
+                var form = e.target;
+                var data = new FormData(form);
+                var token = form.querySelector('input[name="__RequestVerificationToken"]')?.value || '';
+
+                try {
+                    var res = await fetch(form.action, {
+                        method: 'POST',
+                        body: data,
+                        headers: {
+                            'X-Requested-With': 'XMLHttpRequest',
+                            'RequestVerificationToken': token
+                        },
+                        credentials: 'same-origin'
+                    });
+
+                    if (!res.ok) {
+                        let msg = 'Възникна грешка при запис на оценката.';
+                        try {
+                            const ct = res.headers.get('content-type') || '';
+                            if (ct.includes('application/json')) {
+                                const j = await res.json(); if (j?.error) msg = j.error;
+                            } else { msg = (await res.text()).slice(0, 200); }
+                        } catch { }
+                        errorEl.textContent = msg; errorEl.classList.remove('d-none');
+                        return;
+                    }
+
+                    offcanvas.hide();
+                    var bookingId = canvasEl.dataset.rowBookingId;
+                    if (bookingId) {
+                        var btn = document.querySelector('.btn-rate[data-booking-id="' + bookingId + '"]');
+                        if (btn) {
+                            var badge = document.createElement('span');
+                            badge.className = 'badge bg-success ms-1';
+                            badge.textContent = 'Оценен';
+                            btn.parentNode.replaceChild(badge, btn);
+                        }
+                    }
+                } catch {
+                    errorEl.textContent = 'Мрежова грешка. Пробвай отново.'; errorEl.classList.remove('d-none');
+                }
+            });
+        })();
+    </script>
+}
+
+}
+
+}

@@ -1,0 +1,232 @@
+﻿@* Views/Shared/_DirectChatBubble.cshtml *@
+@using System.Security.Claims
+@using Microsoft.AspNetCore.Antiforgery
+@inject IAntiforgery Anti
+
+@{
+    var me = User?.FindFirstValue(ClaimTypes.NameIdentifier) ?? "";
+    var anti = Anti.GetAndStoreTokens(Context);
+}
+<input type="hidden" id="tm-reqtoken" value="@anti.RequestToken" />
+<script>window.__TM_ME__ = "@me";</script>
+
+<style>
+    /* launcher button */
+    #tm-chat-launcher {
+        position: fixed;
+        right: 20px;
+        bottom: 20px;
+        z-index: 1040;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 56px;
+        height: 56px;
+        border-radius: 50%;
+        box-shadow: 0 8px 24px rgba(0,0,0,.2);
+    }
+    /* chat widget */
+    #tm-chat {
+        position: fixed;
+        right: 20px;
+        bottom: 90px;
+        z-index: 1041;
+        width: 360px;
+        max-width: 95vw;
+        display: none;
+        flex-direction: column;
+    }
+
+    .tm-chat-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        padding: .5rem .75rem;
+        background: #fff;
+        border-bottom: 1px solid #dee2e6;
+        border-top-left-radius: .5rem;
+        border-top-right-radius: .5rem;
+    }
+
+    .tm-chat-body {
+        background: #fff;
+        height: 320px;
+        overflow-y: auto;
+        padding: .75rem;
+    }
+
+    .tm-chat-footer {
+        background: #fff;
+        border-top: 1px solid #dee2e6;
+        padding: .5rem;
+        border-bottom-left-radius: .5rem;
+        border-bottom-right-radius: .5rem;
+    }
+
+    .tm-msg-row {
+        display: flex;
+        margin-bottom: .5rem;
+    }
+
+    .tm-msg-bubble {
+        max-width: 75%;
+        padding: .5rem .75rem;
+        border-radius: 12px;
+    }
+
+        .tm-msg-bubble.me {
+            background: #0d6efd;
+            color: #fff;
+            margin-left: auto;
+        }
+
+        .tm-msg-bubble.them {
+            background: #f8f9fa;
+            border: 1px solid #dee2e6;
+            margin-right: auto;
+        }
+
+    .tm-msg-time {
+        font-size: .75rem;
+        opacity: .7;
+        margin-top: .25rem;
+    }
+</style>
+
+<button id="tm-chat-launcher" type="button" class="btn btn-primary" title="Чат">
+    <i class="bi bi-chat-dots"></i>
+</button>
+
+<div id="tm-chat" class="card shadow">
+    <div class="tm-chat-header">
+        <div>
+            <div class="fw-semibold"><span id="tm-chat-name">Чат</span></div>
+            <div class="small text-muted" id="tm-chat-trip"></div>
+        </div>
+        <div class="btn-group">
+            <button id="tm-chat-min" class="btn btn-sm btn-outline-secondary" title="Минимизирай"><i class="bi bi-dash"></i></button>
+            <button id="tm-chat-close" class="btn btn-sm btn-outline-secondary" title="Затвори"><i class="bi bi-x"></i></button>
+        </div>
+    </div>
+
+    <div id="tm-chat-body" class="tm-chat-body"></div>
+
+    <div class="tm-chat-footer">
+        <div class="d-flex gap-2">
+            <input id="tm-chat-input" class="form-control" maxlength="1000" placeholder="Напишете съобщение…" autocomplete="off" />
+            <button id="tm-chat-send" class="btn btn-primary">Изпрати</button>
+        </div>
+    </div>
+</div>
+
+<script>
+    (() => {
+        const launcher = document.getElementById('tm-chat-launcher');
+        const panel = document.getElementById('tm-chat');
+        const bodyEl = document.getElementById('tm-chat-body');
+        const inputEl = document.getElementById('tm-chat-input');
+        const sendBtn = document.getElementById('tm-chat-send');
+        const minBtn = document.getElementById('tm-chat-min');
+        const closeBtn = document.getElementById('tm-chat-close');
+        const nameEl = document.getElementById('tm-chat-name');
+        const tripEl = document.getElementById('tm-chat-trip');
+        const tokenEl = document.getElementById('tm-reqtoken');
+
+        const MY_ID = window.__TM_ME__ || "";
+        const REQ_TOKEN = tokenEl ? tokenEl.value : "";
+
+        let state = { peerId: null, peerName: null, tripId: null };
+
+        function show() { panel.style.display = 'flex'; inputEl.focus(); }
+        function hide() { panel.style.display = 'none'; }
+        launcher?.addEventListener('click', () => panel.style.display === 'none' ? show() : hide());
+        minBtn?.addEventListener('click', hide);
+        closeBtn?.addEventListener('click', hide);
+
+        function esc(s) { return (s || "").replace(/[&<>"']/g, m => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;" }[m])); }
+
+        function appendBubble({ userId, text, at }) {
+            const mine = userId === MY_ID;
+            const row = document.createElement('div');
+            row.className = 'tm-msg-row';
+            const b = document.createElement('div');
+            b.className = 'tm-msg-bubble ' + (mine ? 'me' : 'them');
+            const when = at ? new Date(at) : new Date();
+            b.innerHTML = esc(text) +
+                `<div class="tm-msg-time">${when.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} ${when.toLocaleDateString()}</div>`;
+            row.appendChild(b);
+            bodyEl.appendChild(row);
+            bodyEl.scrollTop = bodyEl.scrollHeight;
+        }
+
+        async function resolveTrip(peerId, tripId) {
+            if (tripId && Number(tripId) !== 0) return tripId;
+            const r = await fetch(`/Messages/EligibleTrip?receiverId=${encodeURIComponent(peerId)}`);
+            if (!r.ok) return null;
+            const data = await r.json();
+            return data.tripId || null;
+        }
+
+        async function loadHistory() {
+            bodyEl.innerHTML = '';
+            const r = await fetch(`/Messages/Thread?receiverId=${encodeURIComponent(state.peerId)}&tripId=${state.tripId}`);
+            if (!r.ok) return;
+            const items = await r.json();
+            items.forEach(m => appendBubble(m));
+        }
+
+        async function send() {
+            const text = (inputEl.value || '').trim();
+            if (!text) return;
+
+            const form = new FormData();
+            form.append('ReceiverId', state.peerId);
+            form.append('TripId', state.tripId);
+            form.append('Content', text);
+
+            const res = await fetch('/Messages/Create', {
+                method: 'POST',
+                headers: { 'RequestVerificationToken': REQ_TOKEN },
+                body: form
+            });
+
+            if (res.ok) {
+                appendBubble({ userId: MY_ID, text, at: new Date().toISOString() });
+                inputEl.value = '';
+                inputEl.focus();
+            } else {
+                alert('Неуспешно изпращане. Уверете се, че имате общо пътуване/резервация.');
+            }
+        }
+
+        sendBtn?.addEventListener('click', send);
+        inputEl?.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); }
+        });
+
+        window.openDirectChat = async ({ tripId = 0, userId, userName }) => {
+            if (!MY_ID) { alert('Моля, влезте в профила си, за да използвате чата.'); return; }
+            const resolved = await resolveTrip(userId, tripId);
+            if (!resolved) { alert('Нямате общо пътуване с този потребител.'); return; }
+
+            state = { peerId: userId, peerName: userName || 'Потребител', tripId: resolved };
+            nameEl.textContent = state.peerName;
+            tripEl.textContent = `Разговор за пътуване #${state.tripId}`;
+            show();
+            await loadHistory();
+        };
+
+        if (window.signalR) {
+            try {
+                const conn = new signalR.HubConnectionBuilder().withUrl('/hubs/notifications').withAutomaticReconnect().build();
+                conn.on('Notify', payload => {
+                    if (payload?.chat && payload.chat.tripId === state.tripId && payload.chat.userId !== MY_ID) {
+                        appendBubble({ userId: payload.chat.userId, text: payload.chat.text, at: payload.chat.at });
+                        if (panel.style.display === 'none') show();
+                    }
+                });
+                conn.start().catch(console.error);
+            } catch (e) {  }
+        }
+    })();
+</script>
